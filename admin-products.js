@@ -13,7 +13,7 @@
   if(!user){m.innerHTML='<div class="notice">Yönetici oturumu bulunamadı. Mağazaya dönüp Yönetim Paneli düğmesine tekrar basın.</div>';return;}
   const rr=await db.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();
   if(rr.error){m.innerHTML='<div class="notice">Yetki kontrolü yapılamadı: '+esc(rr.error.message)+'</div>';return;}
-  if(!rr.data||!['owner','admin'].includes(String(rr.data.role).toLowerCase())){m.innerHTML='<div class="notice">Bu hesapta yönetici yetkisi bulunmuyor. Mağaza sahibiyle iletişime geçin.</div>';return;}
+  if(!rr.data||!['owner','admin'].includes(String(rr.data.role).toLowerCase())){m.innerHTML='<div class="notice">Bu hesapta yönetici yetkisi bulunmuyor.</div>';return;}
   const r=await db.from('products').select('id,name,description,image_url,price,purchase_price,stock,barcode,is_active,category_id,categories(name)').order('name');
   if(r.error){m.innerHTML='<div class="notice">Ürünler okunamadı: '+esc(r.error.message)+'<br>Veritabanı güncelleme SQL dosyasını çalıştırdınız mı?</div>';return;}
   products=(r.data||[]).map(p=>Object.assign({},p,{category:p.categories&&p.categories.name||''}));
@@ -59,6 +59,25 @@
   catch(err){console.error(err);}
   if(!db){alert('Giriş bağlantısı kurulamadı. Lütfen sayfayı yenileyin.');return;}
   showLogin();
+ };
+ async function marketHasAdmin(){
+  if(!db)throw new Error('Supabase bağlantısı kurulamadı.');
+  const a=await db.auth.getUser();if(a.error)throw a.error;if(!a.data.user)return false;
+  const q=await db.from('user_roles').select('role').eq('user_id',a.data.user.id).maybeSingle();
+  if(q.error)throw q.error;return !!(q.data&&['owner','admin'].includes(String(q.data.role).toLowerCase()));
+ }
+ function marketShowLogin(){
+  let o=document.getElementById('marketAuthOverlay');
+  if(!o){o=document.createElement('div');o.id='marketAuthOverlay';o.className='market-auth-overlay';o.innerHTML='<section class="market-auth-card"><div class="market-auth-brand">🛒 Deniz Market</div><h2>Yönetici girişi</h2><p>Yetkili e-posta ve şifrenizle giriş yapın.</p><form id="marketAuthForm"><label>E-posta adresi<input name="email" type="email" autocomplete="username" required></label><label>Şifre<input name="password" type="password" autocomplete="current-password" required></label><div id="marketAuthError" role="alert"></div><button class="button primary" type="submit">Giriş yap</button><button class="button secondary" type="button" id="marketAuthCancel">Vazgeç</button></form></section>';document.body.appendChild(o);}
+  o.hidden=false;document.getElementById('marketAuthCancel').onclick=()=>o.hidden=true;
+  document.getElementById('marketAuthForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget),btn=e.currentTarget.querySelector('[type=submit]'),err=document.getElementById('marketAuthError');btn.disabled=true;btn.textContent='Kontrol ediliyor…';err.textContent='';
+   try{const a=await db.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))});if(a.error)throw a.error;if(!await marketHasAdmin()){await db.auth.signOut();throw new Error('Bu hesapta yönetici yetkisi bulunmuyor.');}
+    o.hidden=true;document.body.classList.add('admin-mode');window.scrollTo(0,0);if(window.marketSetPage)window.marketSetPage('dashboard');
+   }catch(ex){err.textContent=ex.message||'Giriş yapılamadı.';}finally{btn.disabled=false;btn.textContent='Giriş yap';}
+  };
+ }
+ window.marketOpenAdminLogin=async()=>{try{if(await marketHasAdmin()){document.body.classList.add('admin-mode');window.scrollTo(0,0);if(window.marketSetPage)window.marketSetPage('dashboard');return;}}catch(ex){console.error(ex);}
+  if(!db){alert('Giriş bağlantısı kurulamadı. Sayfayı yenileyin.');return;}marketShowLogin();
  };
  window.renderProducts=renderProducts;
  document.addEventListener('click',e=>{if(e.target.closest('.nav-item[data-page="products"]')||e.target.closest('[data-goto="products"]'))setTimeout(load,100);});
