@@ -5,7 +5,6 @@ const state = {
   orders: [],
   employees:[{name:"Mağaza personeli",role:"Sipariş görüntüleme",active:true}]
 };
-try{const saved=JSON.parse(localStorage.getItem("market-demo-orders")||"[]");if(Array.isArray(saved)){const ids=new Set(state.orders.map(o=>String(o.id)));state.orders=[...saved.filter(o=>!ids.has(String(o.id))),...state.orders];}}catch(e){console.warn("Demo sipariş kayıtları okunamadı.",e);}
 const money = n => new Intl.NumberFormat("tr-TR",{style:"currency",currency:"TRY"}).format(n);
 const date = new Intl.DateTimeFormat("tr-TR",{weekday:"long",day:"numeric",month:"long"});
 $("#today").textContent = date.format(new Date());
