@@ -105,6 +105,46 @@ function showSetupWizard(){
   paint();
 }
 
+
+/* Always-available administrator authentication entry */
+window.marketOpenAdminLogin = async function(){
+ const cfg=window.MARKET_SUPABASE_CONFIG;
+ if(!window.supabase||!cfg||!cfg.url||!cfg.publishableKey){alert("Güvenli giriş bağlantısı yüklenemedi. Sayfayı yenileyin.");return;}
+ const client=window.supabase.createClient(cfg.url,cfg.publishableKey);
+ let overlay=document.getElementById("marketAuthOverlay");
+ if(!overlay){
+  overlay=document.createElement("div");overlay.id="marketAuthOverlay";overlay.className="market-auth-overlay";
+  overlay.innerHTML='<section class="market-auth-card"><div class="market-auth-brand">🛒 Deniz Market</div><h2>Yönetici girişi</h2><p>Yönetim paneline devam etmek için yetkili e-posta ve şifrenizle giriş yapın.</p><form id="marketAuthForm"><label>E-posta adresi<input name="email" type="email" autocomplete="username" required placeholder="E-posta adresiniz"></label><label>Şifre<input name="password" type="password" autocomplete="current-password" required placeholder="Şifreniz"></label><div id="marketAuthError" role="alert"></div><button class="button primary" type="submit">Giriş yap</button><button class="button secondary" type="button" id="marketAuthCancel">Vazgeç</button></form></section>';
+  document.body.appendChild(overlay);
+ }
+ overlay.hidden=false;
+ document.getElementById("marketAuthCancel").onclick=()=>{overlay.hidden=true;};
+ const form=document.getElementById("marketAuthForm");
+ form.onsubmit=async function(e){
+  e.preventDefault();const submit=form.querySelector('[type="submit"]'),err=document.getElementById("marketAuthError");
+  const values=new FormData(form);submit.disabled=true;submit.textContent="Kontrol ediliyor…";err.textContent="";
+  try{
+   const signed=await client.auth.signInWithPassword({email:String(values.get("email")).trim(),password:String(values.get("password"))});
+   if(signed.error)throw signed.error;
+   const role=await client.from("user_roles").select("role").eq("user_id",signed.data.user.id).maybeSingle();
+   if(role.error)throw role.error;
+   if(!role.data||!["owner","admin"].includes(String(role.data.role).toLowerCase())){await client.auth.signOut();throw new Error("Bu hesapta yönetici yetkisi bulunmuyor.");}
+   overlay.hidden=true;document.body.classList.add("admin-mode");window.scrollTo(0,0);
+   if(typeof window.marketSetPage==="function")window.marketSetPage("dashboard");
+  }catch(ex){err.textContent=ex.message||"Giriş yapılamadı. E-posta ve şifrenizi kontrol edin.";}
+  finally{submit.disabled=false;submit.textContent="Giriş yap";}
+ };
+ const existing=await client.auth.getUser();
+ if(existing.data&&existing.data.user){
+  const role=await client.from("user_roles").select("role").eq("user_id",existing.data.user.id).maybeSingle();
+  if(!role.error&&role.data&&["owner","admin"].includes(String(role.data.role).toLowerCase())){
+   overlay.hidden=true;document.body.classList.add("admin-mode");window.scrollTo(0,0);
+   if(typeof window.marketSetPage==="function")window.marketSetPage("dashboard");return;
+  }
+ }
+ const email=overlay.querySelector('[name="email"]');if(email)email.focus();
+};
+
 render();
 initStorefront();
 
