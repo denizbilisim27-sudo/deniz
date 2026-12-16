@@ -104,11 +104,37 @@ window.marketOpenAdminLogin = async function(){
  let overlay=document.getElementById("marketAuthOverlay");
  if(!overlay){
   overlay=document.createElement("div");overlay.id="marketAuthOverlay";overlay.className="market-auth-overlay";
-  overlay.innerHTML='<section class="market-auth-card"><div class="market-auth-brand">🛒 Deniz Market</div><h2>Yönetici girişi</h2><p>Yönetim paneline devam etmek için yetkili e-posta ve şifrenizle giriş yapın.</p><form id="marketAuthForm"><label>E-posta adresi<input name="email" type="email" autocomplete="username" required placeholder="E-posta adresiniz"></label><label>Şifre<input name="password" type="password" autocomplete="current-password" required placeholder="Şifreniz"></label><div id="marketAuthError" role="alert"></div><button class="button primary" type="submit">Giriş yap</button><button class="button secondary" type="button" id="marketAuthCancel">Vazgeç</button></form></section>';
+  overlay.innerHTML='<section class="market-auth-card"><div class="market-auth-brand">🛒 Deniz Market</div><h2>Yönetici girişi</h2><p>Yönetim paneline devam etmek için yetkili e-posta ve şifrenizle giriş yapın.</p><form id="marketAuthForm"><label>E-posta adresi<input name="email" type="email" autocomplete="username" required placeholder="E-posta adresiniz"></label><label>Şifre<input name="password" type="password" autocomplete="current-password" required placeholder="Şifreniz"></label><div id="marketAuthError" role="alert"></div><button class="button primary" type="submit">Giriş yap</button><button class="text-action" type="button" id="marketForgotPassword">Şifremi unuttum</button><button class="button secondary" type="button" id="marketAuthCancel">Vazgeç</button></form></section>';
   document.body.appendChild(overlay);
  }
  overlay.hidden=false;
  document.getElementById("marketAuthCancel").onclick=()=>{overlay.hidden=true;};
+ document.getElementById("marketForgotPassword").onclick=async()=>{
+  const email=String(form.elements.email.value||"").trim();
+  const err=document.getElementById("marketAuthError");
+  if(!email){err.textContent="Önce yönetici hesabınızın e-posta adresini yazın.";form.elements.email.focus();return;}
+  const btn=document.getElementById("marketForgotPassword");btn.disabled=true;err.textContent="Sıfırlama e-postası gönderiliyor…";
+  try{
+   const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+   if(error)throw error;
+   err.textContent="İşlem tamamlandı. E-posta kutunuzu ve Gereksiz/Spam klasörünü kontrol edin. Bağlantıyı açınca yeni şifrenizi belirleyin.";
+  }catch(ex){err.textContent="E-posta gönderilemedi: "+(ex.message||ex);}
+  finally{btn.disabled=false;}
+ };
+ if(!window.marketRecoveryListenerInstalled){
+  window.marketRecoveryListenerInstalled=true;
+  client.auth.onAuthStateChange(async(event)=>{
+   if(event!=="PASSWORD_RECOVERY")return;
+   const next=prompt("Yeni yönetici şifrenizi girin (en az 8 karakter):");
+   if(!next||next.length<8){alert("Şifre en az 8 karakter olmalı. İşlemi yeniden başlatın.");return;}
+   const confirmNext=prompt("Yeni şifrenizi tekrar yazın:");
+   if(next!==confirmNext){alert("Şifreler eşleşmedi. Sıfırlama bağlantısını yeniden kullanın.");return;}
+   const {error}=await client.auth.updateUser({password:next});
+   if(error){alert("Şifre güncellenemedi: "+error.message);return;}
+   alert("Yönetici şifreniz başarıyla yenilendi. Yeni şifrenizle giriş yapabilirsiniz.");
+  });
+ }
+
  const form=document.getElementById("marketAuthForm");
  form.onsubmit=async function(e){
   e.preventDefault();const submit=form.querySelector('[type="submit"]'),err=document.getElementById("marketAuthError");
