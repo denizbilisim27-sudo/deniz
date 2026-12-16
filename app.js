@@ -38,4 +38,52 @@ function render(){const views={dashboard:renderDashboard,products:renderProducts
 function bindPageActions(){document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.goto)));const add=$("#addProduct");if(add)add.addEventListener("click",()=>$("#productDialog").showModal());const search=$("#productSearch");if(search)search.addEventListener("input",()=>{$("#productRows").innerHTML=productRows(state.products.filter(p=>(p.name+" "+p.category+" "+p.sku).toLocaleLowerCase("tr").includes(search.value.toLocaleLowerCase("tr"))))});const sw=$("#themeSwitch");if(sw)sw.addEventListener("change",()=>{$("#themeToggle").click();render()});const save=$("#saveStore");if(save)save.addEventListener("click",()=>{const n=$("#storeName").value.trim();if(n){localStorage.setItem("market-store-name",n);alert("Mağaza adı bu tarayıcıda kaydedildi. Sunucuya kaydedilmedi.");}else alert("Lütfen mağaza adını girin.");});const ae=$("#addEmployee");if(ae)ae.addEventListener("click",()=>alert("Personel hesapları, güvenli sunucu ve yetki sistemi eklendikten sonra oluşturulacak."));}
 $("#productForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);const p={id:Date.now(),name:f.get("name").trim(),category:f.get("category")||"Genel",price:Number(f.get("price")),stock:Number(f.get("stock")),sku:f.get("sku")||"YENİ",icon:"📦"};state.products.unshift(p);$("#productDialog").close();e.currentTarget.reset();render();});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-order]");if(b){const o=state.orders.find(x=>x.id===Number(b.dataset.order));if(!o)return;$("#orderDialogTitle").textContent="Sipariş #"+o.id;$("#orderDetail").innerHTML='<p><b>Müşteri:</b> '+escapeHtml(o.customer)+'</p><p><b>Tarih:</b> '+escapeHtml(o.date)+'</p><p><b>Ürünler:</b> '+escapeHtml(o.items)+'</p><p><b>Toplam:</b> '+money(o.total)+'</p><p><b>Durum:</b> '+statusPill(o.status)+'</p><div class="notice">Sipariş durumu güncelleme ve müşteriye bildirim gönderme özellikleri sunucu bağlantısıyla eklenecek.</div>';$("#orderDialog").showModal();}});
+
+function showSetupWizard(){
+  if(localStorage.getItem("market-setup-preview")==="done") return;
+  const overlay=document.createElement("div");
+  overlay.className="setup-overlay";
+  overlay.id="setupWizard";
+  overlay.innerHTML='<div class="setup-card"><div class="setup-brand"><span class="brand-mark">M</span><span><b>Market Yönetim</b><small>İlk kurulum sihirbazı</small></span></div><div class="setup-progress"><span class="active"></span><span></span><span></span></div><div class="eyebrow" id="setupStepLabel">ADIM 1 / 3 · İŞLETME BİLGİLERİ</div><h1 id="setupTitle">Mağazanı tanıyalım</h1><p class="setup-intro" id="setupIntro">Önce işletmenin temel bilgilerini girelim. Bu bilgiler bu tarayıcıdaki önizleme için kullanılacak.</p><form id="setupForm"><div id="setupFields"></div><div class="setup-error" id="setupError"></div><div class="setup-actions"><button type="button" class="button secondary" id="setupBack" hidden>Geri</button><button type="submit" class="button primary" id="setupNext">Devam et →</button></div></form><div class="setup-safe">Bu bir önizleme kurulumudur. Gerçek yönetici şifresi henüz istenmez veya kaydedilmez.</div></div>';
+  document.body.appendChild(overlay);
+  let step=0;
+  const data={};
+  const fields=[
+    '<label>İşletme adı<input name="store" required placeholder="Örn. Deniz Market" value="'+escapeHtml(localStorage.getItem("market-store-name")||"")+'"></label><label>İşletme telefonu<input name="phone" type="tel" placeholder="05xx xxx xx xx"></label><label>İşletme adresi<input name="address" placeholder="İlçe, şehir"></label>',
+    '<label>İşletme sahibi adı<input name="owner" required placeholder="Adınız soyadınız"></label><label>Yönetici e-posta adresi<input name="email" type="email" required placeholder="ornek@eposta.com"></label><div class="notice">Bu aşamada gerçek şifre girmeyin. Güvenli yönetici şifresi, sunucu ve kimlik doğrulama sistemi kurulduğunda oluşturulacak.</div>',
+    '<div class="setup-summary" id="setupSummary"></div><div class="notice">Kurulum bilgileri yalnızca bu cihazdaki tarayıcı önizlemesine kaydedilir. Henüz çevrimiçi hesaba veya ortak veritabanına aktarılmaz.</div>'
+  ];
+  function paint(){
+    const labels=["ADIM 1 / 3 · İŞLETME BİLGİLERİ","ADIM 2 / 3 · YÖNETİCİ BİLGİLERİ","ADIM 3 / 3 · KONTROL"];
+    const titles=["Mağazanı tanıyalım","Yönetici bilgilerini ekleyelim","Kurulum önizlemesi hazır"];
+    const intros=["Önce işletmenin temel bilgilerini girelim. Bu bilgiler bu tarayıcıdaki önizleme için kullanılacak.","Mağaza yönetiminden sorumlu kişiyi tanımlayalım.","Bilgilerini kontrol et. Onayladığında örnek yönetim paneline geçeceksin."];
+    overlay.querySelector("#setupStepLabel").textContent=labels[step];
+    overlay.querySelector("#setupTitle").textContent=titles[step];
+    overlay.querySelector("#setupIntro").textContent=intros[step];
+    overlay.querySelector("#setupFields").innerHTML=fields[step];
+    overlay.querySelectorAll(".setup-progress span").forEach((el,i)=>el.classList.toggle("active",i<=step));
+    overlay.querySelector("#setupBack").hidden=step===0;
+    overlay.querySelector("#setupNext").textContent=step===2?"Kurulumu tamamla ✓":"Devam et →";
+    overlay.querySelector("#setupError").textContent="";
+    if(step===2){
+      overlay.querySelector("#setupSummary").innerHTML='<p><small>İŞLETME</small><b>'+escapeHtml(data.store)+'</b></p><p><small>TELEFON</small><b>'+escapeHtml(data.phone||"Belirtilmedi")+'</b></p><p><small>ADRES</small><b>'+escapeHtml(data.address||"Belirtilmedi")+'</b></p><p><small>YÖNETİCİ</small><b>'+escapeHtml(data.owner)+'</b></p><p><small>E-POSTA</small><b>'+escapeHtml(data.email)+'</b></p>';
+    }
+  }
+  overlay.querySelector("#setupBack").addEventListener("click",()=>{step=Math.max(0,step-1);paint()});
+  overlay.querySelector("#setupForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const form=new FormData(e.currentTarget);
+    if(step===0){data.store=String(form.get("store")||"").trim();data.phone=String(form.get("phone")||"").trim();data.address=String(form.get("address")||"").trim();localStorage.setItem("market-store-name",data.store);}
+    if(step===1){data.owner=String(form.get("owner")||"").trim();data.email=String(form.get("email")||"").trim();}
+    if(step<2){step++;paint();return;}
+    localStorage.setItem("market-setup-preview","done");
+    localStorage.setItem("market-setup-profile",JSON.stringify({store:data.store,phone:data.phone,address:data.address,owner:data.owner,email:data.email}));
+    overlay.remove();
+    alert("Önizleme kurulumu tamamlandı. Gerçek kullanıcı girişi ve internetten sipariş için sunucu altyapısı ayrıca kurulacak.");
+    render();
+  });
+  paint();
+}
+
+showSetupWizard();
 render();
