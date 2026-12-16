@@ -1,17 +1,8 @@
 const $ = (s, root=document) => root.querySelector(s);
 const state = {
   page: "dashboard",
-  products: [
-    {id:1,name:"Filtre Kahve 250 g",category:"Gıda",price:129.90,stock:24,sku:"GID-001",icon:"☕"},
-    {id:2,name:"Doğal Zeytinyağı 1 L",category:"Gıda",price:245,stock:8,sku:"GID-002",icon:"🫒"},
-    {id:3,name:"Bambu Mutfak Havlusu",category:"Ev & Yaşam",price:89.50,stock:42,sku:"EV-003",icon:"🧻"},
-    {id:4,name:"Sıvı El Sabunu 500 ml",category:"Temizlik",price:54.90,stock:5,sku:"TEM-004",icon:"🧴"}
-  ],
-  orders: [
-    {id:1024,customer:"Ayşe Yılmaz",date:"Bugün, 10:42",total:374.80,status:"Yeni",items:"Filtre Kahve × 1, Zeytinyağı × 1"},
-    {id:1023,customer:"Mehmet Demir",date:"Bugün, 09:18",total:144.40,status:"Hazırlanıyor",items:"Mutfak Havlusu × 1, El Sabunu × 1"},
-    {id:1022,customer:"Zeynep Kaya",date:"Dün, 17:05",total:245,status:"Tamamlandı",items:"Doğal Zeytinyağı × 1"}
-  ],
+  products: [],
+  orders: [],
   employees:[{name:"Mağaza personeli",role:"Sipariş görüntüleme",active:true}]
 };
 try{const saved=JSON.parse(localStorage.getItem("market-demo-orders")||"[]");if(Array.isArray(saved)){const ids=new Set(state.orders.map(o=>String(o.id)));state.orders=[...saved.filter(o=>!ids.has(String(o.id))),...state.orders];}}catch(e){console.warn("Demo sipariş kayıtları okunamadı.",e);}
@@ -191,16 +182,7 @@ async function initStorefront(){
  const cfg=window.MARKET_SUPABASE_CONFIG;
  const clientReady=!!(window.supabase&&cfg&&cfg.url&&cfg.publishableKey);
  const db=clientReady?window.supabase.createClient(cfg.url,cfg.publishableKey):null;
- const fallbackProducts=[
- {id:"demo-1",name:"Domates",category:"Meyve & Sebze",price:24.90,unit:"kg",img:"https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-2",name:"Muz",category:"Meyve & Sebze",price:34.90,unit:"kg",img:"https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-3",name:"Beyaz Peynir",category:"Süt Ürünleri",price:89.90,unit:"adet",img:"https://images.unsplash.com/photo-1552767059-ce182eda2c3f?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-4",name:"Süt (1 Lt)",category:"Süt Ürünleri",price:27.90,unit:"adet",img:"https://images.unsplash.com/photo-1563636619-e9143da7973b?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-5",name:"Portakal",category:"Meyve & Sebze",price:29.90,unit:"kg",img:"https://images.unsplash.com/photo-1547514701-42782101795e?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-6",name:"Ekmek",category:"Temel Gıda",price:9.90,unit:"adet",img:"https://images.unsplash.com/photo-1509440159596-0249088772ff?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-7",name:"Su (5 Lt)",category:"İçecekler",price:14.90,unit:"adet",img:"https://images.unsplash.com/photo-1560023907-5f339617ea30?w=700&auto=format&fit=crop&q=85"},
- {id:"demo-8",name:"Salatalık",category:"Meyve & Sebze",price:19.90,unit:"kg",img:"https://images.unsplash.com/photo-1604977042946-1eecc30f269e?w=700&auto=format&fit=crop&q=85"}];
- let products=fallbackProducts;
+ let products=[];
  let liveMode=false;
  if(db){
    const {data,error}=await db.from("products").select("id,name,description,image_url,price,stock,category_id,categories(name)").eq("is_active",true).gt("stock",0).order("name");
