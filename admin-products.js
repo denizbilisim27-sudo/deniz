@@ -10,13 +10,10 @@
   const m=document.querySelector('#productAdminMount');if(!m)return;
   if(!db){m.innerHTML='<div class="notice">Supabase bağlantısı kurulamadı.</div>';return;}
   const auth=await db.auth.getUser();user=auth.data&&auth.data.user;
-  if(!user){m.innerHTML='<section class="setting-card" style="max-width:620px;margin:12px auto"><h3>Yönetici girişi</h3><p>Ürünleri yönetmek için yetkili hesabınızla giriş yapın.</p><form id="marketLogin"><label>E-posta<input name="email" type="email" required></label><label>Şifre<input name="password" type="password" required></label><button class="button primary">Giriş yap</button></form></section>';
-   document.querySelector('#marketLogin').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const r=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(r.error){alert(r.error.message);return;}load();};return;}
+  if(!user){m.innerHTML='<div class="notice">Yönetici oturumu bulunamadı. Mağazaya dönüp Yönetim Paneli düğmesine tekrar basın.</div>';return;}
   const rr=await db.from('user_roles').select('role').eq('user_id',user.id).maybeSingle();
-  if(rr.error){m.innerHTML='<div class="notice">Yetki kontrolü hatası: '+esc(rr.error.message)+'</div>';return;}
-  if(!rr.data){const sql="insert into public.user_roles(user_id,role) values ('"+user.id+"','owner') on conflict(user_id) do update set role='owner';";
-   m.innerHTML='<section class="setting-card"><h3>İlk yönetici yetkisi gerekli</h3><p>Supabase SQL Editor → New Query alanına aşağıdaki kodu yapıştırıp Run düğmesine basın.</p><pre id="ownerSql" style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(sql)+'</pre><button class="button primary" id="copyOwnerSql">SQL kodunu kopyala</button> <button class="button secondary" id="checkOwner">Yetkiyi kontrol et</button></section>';
-   document.querySelector('#copyOwnerSql').onclick=()=>navigator.clipboard.writeText(sql);document.querySelector('#checkOwner').onclick=load;return;}
+  if(rr.error){m.innerHTML='<div class="notice">Yetki kontrolü yapılamadı: '+esc(rr.error.message)+'</div>';return;}
+  if(!rr.data||!['owner','admin'].includes(String(rr.data.role).toLowerCase())){m.innerHTML='<div class="notice">Bu hesapta yönetici yetkisi bulunmuyor. Mağaza sahibiyle iletişime geçin.</div>';return;}
   const r=await db.from('products').select('id,name,description,image_url,price,purchase_price,stock,barcode,is_active,category_id,categories(name)').order('name');
   if(r.error){m.innerHTML='<div class="notice">Ürünler okunamadı: '+esc(r.error.message)+'<br>Veritabanı güncelleme SQL dosyasını çalıştırdınız mı?</div>';return;}
   products=(r.data||[]).map(p=>Object.assign({},p,{category:p.categories&&p.categories.name||''}));
@@ -28,7 +25,43 @@
   document.querySelector('#cancelEdit').onclick=()=>m.innerHTML='';document.querySelector('#marketProductForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);let catId=null;const cn=String(f.get('category')).trim();let c=await db.from('categories').select('id').eq('name',cn).maybeSingle();if(c.error){alert(c.error.message);return;}if(!c.data){c=await db.from('categories').insert({name:cn}).select('id').single();if(c.error){alert(c.error.message);return;}}catId=c.data.id;const data={name:String(f.get('name')).trim(),category_id:catId,price:Number(f.get('price')),purchase_price:f.get('purchase_price')===''?null:Number(f.get('purchase_price')),stock:Number(f.get('stock')),barcode:String(f.get('barcode')||'').trim()||null,image_url:String(f.get('image_url')||'').trim()||null,description:String(f.get('description')||'').trim()||null,is_active:f.get('is_active')==='on'};const id=String(f.get('id')||'');const result=id?await db.from('products').update(data).eq('id',id):await db.from('products').insert(data);if(result.error){alert('Kaydedilemedi: '+result.error.message);return;}alert('Ürün veritabanına kaydedildi.');load();};
  }
  async function importExcel(e){const file=e.target.files&&e.target.files[0];if(!file)return;if(!window.XLSX){alert('Excel okuyucusu yüklenemedi.');return;}try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const sh=wb.Sheets['Ürünler']||wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sh,{defval:''});let n=0;for(const row of rows){const name=String(row['Ürün Adı']||'').trim();if(!name)continue;const category=String(row['Kategori']||'').trim();let category_id=null;if(category){let c=await db.from('categories').select('id').eq('name',category).maybeSingle();if(c.error)throw c.error;if(!c.data){c=await db.from('categories').insert({name:category}).select('id').single();if(c.error)throw c.error;}category_id=c.data.id;}const code=String(row['Ürün Kodu']||row['Barkod']||'').trim();const data={name,category_id,price:Number(row['Satış Fiyatı (TL)']||0),purchase_price:row['Alış Fiyatı (TL)']===''?null:Number(row['Alış Fiyatı (TL)']||0),stock:Math.max(0,Math.floor(Number(row['Stok Miktarı']||0))),barcode:code||null,description:String(row['Açıklama']||'').trim()||null,is_active:String(row['Satışta mı?']||'Evet').toLocaleLowerCase('tr')!=='hayır'};let old=null;if(code){const f=await db.from('products').select('id').eq('barcode',code).maybeSingle();if(f.error)throw f.error;old=f.data;}const saved=old?await db.from('products').update(data).eq('id',old.id):await db.from('products').insert(data);if(saved.error)throw saved.error;n++;}alert(n+' ürün aktarıldı.');load();}catch(err){alert('Excel aktarımı durdu: '+(err.message||err));}finally{e.target.value='';}}
+ async function hasAdminAccess(){
+  if(!db) throw new Error('Supabase bağlantısı kurulamadı. Sayfayı yenileyip tekrar deneyin.');
+  const {data,error}=await db.auth.getUser();
+  if(error) throw error;
+  if(!data.user) return false;
+  const role=await db.from('user_roles').select('role').eq('user_id',data.user.id).maybeSingle();
+  if(role.error) throw role.error;
+  return !!(role.data&&['owner','admin'].includes(String(role.data.role).toLowerCase()));
+ }
+ function showLogin(){
+  let overlay=document.getElementById('marketAuthOverlay');
+  if(!overlay){overlay=document.createElement('div');overlay.id='marketAuthOverlay';overlay.className='market-auth-overlay';overlay.innerHTML='<section class="market-auth-card"><div class="market-auth-brand">🛒 Deniz Market</div><h2>Yönetici girişi</h2><p>Yönetim paneline devam etmek için yetkili e-posta ve şifrenizle giriş yapın.</p><form id="marketAuthForm"><label>E-posta adresi<input name="email" type="email" autocomplete="username" required placeholder="E-posta adresiniz"></label><label>Şifre<input name="password" type="password" autocomplete="current-password" required placeholder="Şifreniz"></label><div id="marketAuthError" role="alert"></div><button class="button primary" type="submit">Giriş yap</button><button class="button secondary" type="button" id="marketAuthCancel">Vazgeç</button></form></section>';document.body.appendChild(overlay);}
+  overlay.hidden=false;
+  document.getElementById('marketAuthCancel').onclick=()=>{overlay.hidden=true;};
+  document.getElementById('marketAuthForm').onsubmit=async e=>{
+   e.preventDefault();const form=e.currentTarget;const submit=form.querySelector('button[type="submit"]');const errorBox=document.getElementById('marketAuthError');submit.disabled=true;submit.textContent='Kontrol ediliyor…';errorBox.textContent='';
+   const values=new FormData(form);
+   try{
+    const result=await db.auth.signInWithPassword({email:String(values.get('email')).trim(),password:String(values.get('password'))});
+    if(result.error) throw result.error;
+    const allowed=await hasAdminAccess();
+    if(!allowed){await db.auth.signOut();throw new Error('Bu e-posta hesabına yönetici yetkisi verilmemiş.');}
+    overlay.hidden=true;document.body.classList.add('admin-mode');window.scrollTo(0,0);
+    if(typeof window.marketSetPage==='function')window.marketSetPage('dashboard');
+   }catch(err){errorBox.textContent=err.message||'Giriş yapılamadı. Bilgileri kontrol edin.';}
+   finally{submit.disabled=false;submit.textContent='Giriş yap';}
+  };
+  const email=overlay.querySelector('[name="email"]');if(email)email.focus();
+ }
+ window.marketOpenAdminLogin=async()=>{
+  try{if(await hasAdminAccess()){document.body.classList.add('admin-mode');window.scrollTo(0,0);if(typeof window.marketSetPage==='function')window.marketSetPage('dashboard');return;}}
+  catch(err){console.error(err);}
+  if(!db){alert('Giriş bağlantısı kurulamadı. Lütfen sayfayı yenileyin.');return;}
+  showLogin();
+ };
  window.renderProducts=renderProducts;
  document.addEventListener('click',e=>{if(e.target.closest('.nav-item[data-page="products"]')||e.target.closest('[data-goto="products"]'))setTimeout(load,100);});
  window.marketReloadProducts=load;
+ window.marketCheckAdmin=hasAdminAccess;
 })();
