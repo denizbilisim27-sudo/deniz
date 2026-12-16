@@ -32,3 +32,15 @@ body.admin-mode .app-shell{display:grid}
 
 /* Admin product management */
 #productAdminMount .setting-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px}#productAdminMount label{display:block;margin:10px 0;color:var(--text);font-size:12px;font-weight:700}#productAdminMount label input:not([type=checkbox]),#productAdminMount textarea{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}#productAdminMount .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#productAdminMount .toolbar .button{white-space:nowrap}@media(max-width:600px){#productAdminMount .form-grid{grid-template-columns:1fr}}
+
+/* Responsive secure administrator login */
+.market-auth-overlay{position:fixed;inset:0;z-index:99999;background:rgba(5,20,42,.76);display:grid;place-items:center;padding:18px}
+.market-auth-overlay[hidden]{display:none}
+.market-auth-card{width:min(100%,430px);background:#fff;color:#183052;border-radius:18px;padding:25px;box-shadow:0 22px 70px #0005}
+.market-auth-brand{font-weight:900;color:#e97800;font-size:17px}
+.market-auth-card h2{margin:17px 0 7px;font-size:23px}
+.market-auth-card p{color:#66758a;font-size:13px;line-height:1.55}
+.market-auth-card label{display:block;margin:15px 0 6px;font-size:12px;font-weight:700}
+.market-auth-card input{display:block;width:100%;margin-top:7px;padding:13px;border:1px solid #d8e0eb;border-radius:9px;font:inherit;color:#183052;background:#fff}
+.market-auth-card button{width:100%;margin-top:12px;padding:12px}
+.market-auth-card #marketAuthError{color:#c62828;font-size:12px;margin-top:10px;line-height:1.5}
